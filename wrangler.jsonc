@@ -1,0 +1,7 @@
+{
+  "name": "moss-jar",
+  "compatibility_date": "2026-11-01",
+  // Static files only. public/.assetsignore keeps the other two worlds off the live site.
+  "assets": { "directory": "./public" },
+  "routes": [{ "pattern": "ecosystem.kavya.be", "custom_domain": true }]
+}

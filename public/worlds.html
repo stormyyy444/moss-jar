@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Living worlds in 3D</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@450;600&display=swap">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#0b0d0a;color:#fff;font:450 16px/1.4 "Hanken Grotesk","Segoe UI",sans-serif;overflow:hidden}
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:0}
+#stage:active{cursor:grabbing}
+.shade{position:fixed;inset:auto 0 0;height:210px;background:linear-gradient(transparent,rgba(0,0,0,.62));pointer-events:none}
+nav{position:fixed;top:16px;left:50%;transform:translateX(-50%);display:flex;background:rgba(12,14,11,.62);border-radius:24px;padding:3px}
+nav a,button{font:inherit;color:#fff;text-decoration:none;border:0;cursor:pointer;min-height:44px;padding:0 18px;border-radius:22px;display:inline-flex;align-items:center;white-space:nowrap}
+nav a[aria-current]{background:#fff;color:#14160f}
+button{background:rgba(12,14,11,.62)}
+button[aria-pressed=true]{background:#fff;color:#14160f}
+button:hover{background:rgba(50,54,46,.8)}button[aria-pressed=true]:hover{background:#e9ebe4}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+footer{position:fixed;inset:auto 0 0;padding:0 24px 20px;display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px 32px;pointer-events:none}
+footer>*{pointer-events:auto}
+#line{font-size:22px;line-height:1.2;font-weight:600;margin:0;text-wrap:balance}
+#sub{margin:4px 0 0;color:#e4e7dd}
+#acts{display:flex;flex-wrap:wrap;gap:8px}
+#wait{position:fixed;inset:0;display:grid;place-items:center;background:#0b0d0a;font-size:20px;transition:opacity .7s;pointer-events:none}
+#wait.off{opacity:0}
+[hidden]{display:none!important}
+@media(max-width:640px){footer{padding:0 16px 14px;flex-direction:column;align-items:stretch;gap:10px}#line{font-size:19px}#sub{font-size:15px}nav a,button{padding:0 14px}.shade{height:280px}}
+@media(prefers-reduced-motion:reduce){#wait{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="stage" tabindex="0" role="img" aria-label="A living 3D world. Drag to look around."></canvas>
+<div class="shade"></div>
+<nav aria-label="Worlds"><a href="#jar">Moss jar</a><a href="#reef">Aquarium</a><a href="#night">Night forest</a></nav>
+<footer><div><p id="line"></p><p id="sub"></p></div>
+  <div id="acts"><span id="tools" style="display:contents"></span><button id="follow">Follow one</button><button id="fast" aria-pressed="false">Fast forward</button><button id="pause">Pause</button></div></footer>
+<div id="wait" role="status">Growing the moss</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="kit.js"></script>
+<script src="evo.js"></script>
+<script src="pipeline.js"></script>
+<script src="jar.js"></script>
+<script src="reef.js"></script>
+<script src="night.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
