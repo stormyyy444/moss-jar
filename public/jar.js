@@ -141,7 +141,7 @@ function buildJar(renderer) {
   let mist = 0.12;
   return {
     id: 'jar', scene, glass, glassMats, colony, sync, sun, mosses,
-    view: { fov: 27, target: [0, 1.4, 0], dist: 7.7, az: 0, pol: 1.44, azR: 1.15, polR: [0.95, 1.53], near: 3.2, far: 9 }, focusBias: 0.55, macro: 0.48,
+    view: { clear: true, fov: 27, target: [0, 1.4, 0], dist: 7.7, az: 0, pol: 1.44, azR: 1.15, polR: [0.95, 1.53], near: 3.2, far: 9 }, focusBias: 0.55, macro: 0.48,
     grade: { exposure: 0.86, tint: [1.01, 1, 0.98], bloom: 0.1, thresh: 2.2, aperture: 1.1, blur: 0.012, vignette: 0.32, sat: 1.12 },
     tick(dt, t) { mist = Math.max(0.08, mist - dt * 0.025); for (const m of glassMats) { m.uniforms.mist.value = m === g2.material ? 0 : mist; } K.U.uWet.value = 0.3 + mist * 0.5; K.U.uSun.value.copy(sun.position).normalize(); },
     drop(ray) { const q = ray.intersectObject(soil)[0]; if (!q) return false; for (let i = 0; i < 5; i++) { const x = q.point.x + (Math.random() - 0.5) * 0.14, z = q.point.z + (Math.random() - 0.5) * 0.14; if (walk(x, z)) colony.addFood([x, h(x, z), z]); } return true; },

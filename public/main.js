@@ -3,16 +3,16 @@
   const T = THREE, $ = i => document.getElementById(i), stage = $('stage'), clamp = Kit.clamp;
   const build = { jar: buildJar, reef: window.buildReef, night: window.buildNight }, wait = { jar: 'Growing the moss', reef: 'Filling the tank', night: 'Waiting for dark' }, made = {};
   const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
-  let pipe, cur, W = 1, H = 1, q = Math.min(1.25, devicePixelRatio || 1), paused = still, fast = false, followed = null, last = 0, clock = 0, tick = 0, slow = 0, good = 0, shadowT = 0, focus = 7;
+  let pipe, cur, W = 1, H = 1, q = Math.min(1.25, devicePixelRatio || 1), paused = still, fast = false, followed = null, last = 0, clock = 0, tick = 0, slow = 0, good = 0, shadowT = 0, focus = 7, pad = 0; // pad: height of the words, kept clear of the jar on narrow screens
   const cam = new T.PerspectiveCamera(30, 1, 0.05, 60), look = new T.Vector3(), goal = new T.Vector3(), o = { az: 0, pol: 1.4, d: 7, taz: 0, tpol: 1.4, td: 7, drift: 0 };
   try { pipe = makePipeline(stage); } catch (e) { $('wait').textContent = 'This page needs WebGL 2, which this browser has turned off.'; throw e; }
 
-  function size() { const r = stage.getBoundingClientRect(); W = innerWidth; H = innerHeight; if (!W || !H) return; pipe.size(W, H, q); cam.aspect = W / H; cam.updateProjectionMatrix(); }
-  const wide = () => Math.max(1, 0.86 / cam.aspect * (cur.view.fit ?? 1)); // step back on narrow screens
+  function size() { const r = stage.getBoundingClientRect(); W = innerWidth; H = innerHeight; if (!W || !H) return; pipe.size(W, H, q); cam.aspect = W / H; pad = cur.view.clear && W <= 820 ? document.querySelector('footer').offsetHeight : 0; cam.setViewOffset(W, H, 0, pad * 0.45, W, H); }
+  const wide = () => Math.max(1, 0.86 / cam.aspect * (cur.view.fit ?? 1), 1 / (1 - pad / H * 0.95)); // step back on narrow screens
   function home() { const v = cur.view; o.taz = o.az = v.az; o.tpol = o.pol = v.pol; o.td = o.d = v.dist * wide(); look.set(...v.target); followed = null; }
   function show(id) {
     if (!build[id]) id = 'jar'; const go = () => {
-      cur = made[id] ||= build[id](pipe.r); cam.fov = cur.view.fov; size(); home(); shadowT = 0; pipe.r.shadowMap.needsUpdate = true; tools(); words(); $('wait').classList.add('off');
+      cur = made[id] ||= build[id](pipe.r); cam.fov = cur.view.fov; followed = null; tools(); words(); size(); home(); shadowT = 0; pipe.r.shadowMap.needsUpdate = true; $('wait').classList.add('off');
     };
     document.querySelectorAll('nav a').forEach(a => a.hash === '#' + id ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
     if (made[id]) go(); else { $('wait').textContent = wait[id]; $('wait').classList.remove('off'); cur = null; setTimeout(go, 60); }
