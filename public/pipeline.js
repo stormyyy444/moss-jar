@@ -46,12 +46,13 @@ function makePipeline(canvas) {
     u.t.value = B.texture; u.ex.value = g.exposure; u.bloom.value = g.bloom; u.uT.value = t; u.vig.value = g.vignette; u.sat.value = g.sat || 1.05; u.tint.value.set(...g.tint); u.lift.value.set(...(g.lift || [0, 0, 0]));
     run(last, null);
   }
-  // Build every shader in the background, so opening the page never freezes the browser.
-  function prepare(world, camera) {
-    const jobs = [], go = (m, target) => { quad.material = m; r.setRenderTarget(target); jobs.push(r.compileAsync(qs, cam)); };
-    r.setRenderTarget(A); jobs.push(r.compileAsync(world.scene, camera)); if (world.glass) { r.setRenderTarget(B); jobs.push(r.compileAsync(world.glass, camera)); }
-    go(lens, C); go(copy, B); go(bright, b1); go(blur, b2); go(last, null); r.setRenderTarget(null);
-    return Promise.race([Promise.all(jobs), new Promise(ok => setTimeout(ok, 20000))]);
+  // Build the shaders one at a time with a breather between them, so the rest of the browser stays usable.
+  async function prepare(world, camera) {
+    const rest = ms => new Promise(ok => setTimeout(ok, ms)), one = async (obj, c, scene, target) => { r.setRenderTarget(target); const job = r.compileAsync(obj, c, scene); r.setRenderTarget(null); await Promise.race([job, rest(8000)]); await rest(25); };
+    const seen = new Set(), list = []; world.scene.traverse(o => { if (!o.material) return; const k = o.material.uuid + !!o.isInstancedMesh; if (!seen.has(k)) { seen.add(k); list.push(o); } });
+    for (const o of list) await one(o, camera, world.scene, A);
+    if (world.glass) await one(world.glass, camera, world.glass, B);
+    for (const [m, t] of [[lens, C], [copy, B], [bright, b1], [blur, b2], [last, null]]) { quad.material = m; await one(qs, cam, qs, t); }
   }
   return { r, size, render, prepare, get px() { return [W, H]; } };
 }

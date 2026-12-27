@@ -26,6 +26,7 @@ Everything is in `public`:
 - `kit.js`: rocks, moss, plants and pebbles, all generated in code
 - `pipeline.js`: lens blur, glass, bloom and colour
 - `main.js`: camera, controls and words
+- `jar-wide.webp`, `jar-tall.webp`: pictures of the jar, shown until the 3D is started
 
 It uses [three.js](https://threejs.org) 0.160, loaded from jsDelivr.
 

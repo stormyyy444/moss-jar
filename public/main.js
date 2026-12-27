@@ -3,26 +3,27 @@
   const T = THREE, $ = i => document.getElementById(i), stage = $('stage'), clamp = Kit.clamp;
   const build = { jar: buildJar, reef: window.buildReef, night: window.buildNight }, wait = { jar: 'Growing the moss', reef: 'Filling the tank', night: 'Waiting for dark' }, made = {};
   const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
-  let pipe, cur, W = 1, H = 1, mp = 0.9, ready = false, paused = still, fast = false, followed = null, last = 0, clock = 0, tick = 0, slow = 0, good = 0, shadowT = 0, focus = 7, pad = 0; // pad: height of the words, kept clear of the jar on narrow screens
+  let pipe, cur, W = 1, H = 1, mp = 0.9, ready = false, running = false, wind = 0, paused = still, fast = false, followed = null, last = 0, clock = 0, tick = 0, lastCalm = true, slow = 0, good = 0, shadowT = 0, focus = 7, pad = 0; // pad: height of the words, kept clear of the jar on narrow screens
   const cam = new T.PerspectiveCamera(30, 1, 0.05, 60), look = new T.Vector3(), goal = new T.Vector3(), o = { az: 0, pol: 1.4, d: 7, taz: 0, tpol: 1.4, td: 7, drift: 0 };
-  try { pipe = makePipeline(stage); } catch (e) { $('wait').textContent = 'This page needs WebGL 2, which this browser has turned off.'; throw e; }
+  function begin() { if (pipe) return; try { pipe = makePipeline(stage); } catch (e) { $('say').textContent = 'This page needs WebGL 2, which this browser has turned off.'; throw e; } }
 
   function size() { const r = stage.getBoundingClientRect(); W = innerWidth; H = innerHeight; if (!W || !H) return; pipe.size(W, H, Math.min(devicePixelRatio || 1, 1.25, Math.sqrt(mp * 1e6 / (W * H)))); cam.aspect = W / H; pad = cur.view.clear && W <= 820 ? document.querySelector('footer').offsetHeight : 0; cam.setViewOffset(W, H, 0, pad * 0.45, W, H); }
   const wide = () => Math.max(1, 0.86 / cam.aspect * (cur.view.fit ?? 1), 1 / (1 - pad / H * 0.95)); // step back on narrow screens
   function home() { const v = cur.view; o.taz = o.az = v.az; o.tpol = o.pol = v.pol; o.td = o.d = v.dist * wide(); look.set(...v.target); followed = null; }
   function show(id) {
     if (!build[id]) id = 'jar'; ready = false; const go = async () => {
-      const w = cur = made[id] ||= build[id](pipe.r); cam.fov = cur.view.fov; followed = null; tools(); words(); size(); home();
+      begin(); const w = cur = made[id] ||= build[id](pipe.r); cam.fov = cur.view.fov; followed = null; tools(); words(); size(); home();
       if (!w.compiled) { await pipe.prepare(w, cam); w.compiled = true; if (cur !== w) return; }
-      ready = true; shadowT = -1e9; $('wait').classList.add('off');
+      if (!running) { running = true; requestAnimationFrame(frame); }
+      ready = true; shadowT = -1e9; $('wait').classList.add('off'); $('foot').inert = false;
     };
     document.querySelectorAll('nav a').forEach(a => a.hash === '#' + id ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
-    if (made[id]) go(); else { $('wait').textContent = wait[id]; $('wait').classList.remove('off'); cur = null; setTimeout(go, 60); }
+    if (made[id]) go(); else { $('say').textContent = wait[id]; $('wait').classList.remove('off'); cur = null; setTimeout(go, 120); }
   }
   function camera(dt) {
     const v = cur.view, k = 1 - Math.exp(-dt * 5), f = followed && cur.colony.list.includes(followed) ? followed : null; if (followed && !f) { followed = null; tools(); }
     if (f) { goal.set(...f.p); goal.y += 0.01; } else goal.set(...v.target);
-    look.lerp(goal, f ? 1 - Math.exp(-dt * 4) : k); if (!still && !paused && !f) o.drift += dt * 0.12;
+    look.lerp(goal, f ? 1 - Math.exp(-dt * 4) : k); if (!still && !paused && !f && !cur.calm) o.drift += dt * 0.12;
     const azT = clamp(o.taz, v.az - v.azR, v.az + v.azR), dT = f ? cur.macro * (0.8 + 0.4 * (f.g.size || 1)) * Math.max(1, 0.8 / cam.aspect) * (o.zoomF || 1) : o.td; o.taz = azT; o.az += (azT + (f ? 0 : Math.sin(o.drift) * 0.05) - o.az) * k; o.tpol = clamp(o.tpol, ...v.polR); o.pol += ((f ? Math.min(o.tpol, cur.macroPol || 1.12) : o.tpol) - o.pol) * k; o.d += (dT - o.d) * k;
     const s = Math.sin(o.pol); cam.position.set(look.x + Math.sin(o.az) * s * o.d, look.y + Math.cos(o.pol) * o.d, look.z + Math.cos(o.az) * s * o.d); if (cur.keepCam) cur.keepCam(cam.position, look); cam.lookAt(look);
     const want = f ? cam.position.distanceTo(look) : cam.position.distanceTo(look) - (cur.focusBias || 0); focus += (want - focus) * Math.min(1, k * 1.5);
@@ -42,14 +43,17 @@
 
   function frame(t) {
     requestAnimationFrame(frame); if (!ready || document.hidden) return;
-    const focused = document.hasFocus(); if (t - last < (focused ? 28 : 95)) return; // 30 frames a second, 10 when you are in another window
-    const el = Math.min(0.1, (t - last) / 1000 || 0); last = t;
-    const dt = paused ? 0 : el; clock += dt; Kit.U.uT.value = clock; Kit.U.uWind.value = still ? 0 : 1;
-    if (!paused) { tick += el * (fast ? 10 : 1); let n = 0; while (tick > 1 / 30 && n++ < 34) { cur.colony.step(1 / 30); tick -= 1 / 30; } if (n > 33) tick = 0; cur.sync(clock); cur.tick(dt, clock); }
+    // 30 frames a second while something moves on screen, 10 when you are in another window, 5 when the jar just stands there
+    const focused = document.hasFocus(), calm = cur.calm && cur.calm() && !followed && !ptr.size && Math.abs(o.taz - o.az) + Math.abs(o.tpol - o.pol) + Math.abs(o.td - o.d) * 0.2 + look.distanceTo(goal) < 0.004;
+    if (t - last < (calm ? 195 : focused ? 28 : 95)) return;
+    const el = Math.min(0.25, (t - last) / 1000 || 0); last = t;
+    const dt = paused ? 0 : el; clock += dt; Kit.U.uT.value = clock; wind += ((still || (cur.calm && !followed) ? 0 : 1) - wind) * Math.min(1, el * 1.5); Kit.U.uWind.value = wind;
+    if (!paused) { tick += el * (fast ? 10 : 1); let n = 0; while (tick > 1 / 30 && n++ < 80) { cur.colony.step(1 / 30); tick -= 1 / 30; } if (n > 79) tick = 0; cur.sync(clock); cur.tick(dt, clock); }
     camera(el); if (t - shadowT > (followed ? 300 : cur.shadowEvery || 240) && (!paused || shadowT < 0)) { shadowT = t; pipe.r.shadowMap.needsUpdate = true; }
     pipe.render(cur, cam, focus, clock);
+    const wasCalm = lastCalm; lastCalm = calm;
     // keep it fluid: lower resolution, then thin the moss, only if this computer needs it
-    if (el > 0.045) slow++; else slow = Math.max(0, slow - 0.5);
+    if (el > 0.045 && !calm && !wasCalm) slow++; else slow = Math.max(0, slow - 0.5);
     if (!focused) slow = 0; if (slow > 12) { slow = 0; if (mp > 0.45) { mp *= 0.75; size(); } else if ((cur.thin || 1) > 0.5) { cur.thin = (cur.thin || 1) - 0.2; for (const m of cur.mosses) m.count = Math.floor(m.userData.full * cur.thin); } }
   }
 
@@ -73,7 +77,8 @@
   $('follow').onclick = () => { if (!cur) return; if (followed) return follow(null); const l = cur.colony.list.filter(c => !c.dying && !c.hunter && c.age > 8); l.sort((a, b) => new T.Vector3(...a.p).distanceTo(cam.position) - new T.Vector3(...b.p).distanceTo(cam.position)); follow(l[Math.floor(Math.random() * Math.min(5, l.length))] || cur.colony.list[0]); };
   $('fast').onclick = e => { fast = !fast; e.currentTarget.setAttribute('aria-pressed', fast); if (fast) pause(false); };
   $('pause').onclick = () => pause(!paused);
-  addEventListener('resize', () => { if (cur) { size(); o.td = cur.view.dist * wide(); } }); addEventListener('hashchange', () => show(location.hash.slice(1)));
+  addEventListener('resize', () => { if (cur) { size(); o.td = cur.view.dist * wide(); } }); addEventListener('hashchange', () => pipe && show(location.hash.slice(1)));
   setInterval(() => { if (cur && !document.hidden) words(); }, 600); pause(paused);
-  show(location.hash.slice(1) || 'jar'); requestAnimationFrame(frame);
+  const start = $('start'), first = () => show(location.hash.slice(1) || 'jar');
+  if (start) start.onclick = () => { start.hidden = true; $('wait').classList.add('busy'); first(); }; else first();
 }

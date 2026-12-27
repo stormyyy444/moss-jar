@@ -23,17 +23,17 @@ const Kit = (() => {
   const U = { uT: { value: 0 }, uWind: { value: 1 }, uSun: { value: new T.Vector3(0.4, 1, 0.5) }, uF: { value: Array.from({ length: NF }, () => new T.Vector4(0, -99, 0, 0)) }, uFc: { value: Array.from({ length: NF }, () => new T.Vector3()) }, uWet: { value: 0.35 } };
   const GLSL = `
   uniform float uT,uWind,uWet; uniform vec3 uSun;
-  float h31(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
-  float vn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
-    return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z);}
+  vec4 h4(vec4 x,vec4 y,float z){vec4 d=x*(z+31.32)+y*(y+31.32)+z*(x+31.32);return fract((x+y+d+d)*(z+d));}
+  float vn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec3 a=fract(i*.1031),b=fract((i+1.)*.1031);
+    vec4 x=vec4(a.x,b.x,a.x,b.x),y=vec4(a.y,a.y,b.y,b.y),h=mix(h4(x,y,a.z),h4(x,y,b.z),f.z);vec2 g=mix(h.xy,h.zw,f.y);return mix(g.x,g.y,f.x);}
   float fb(vec3 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*vn(p);p=p*2.07+7.3;a*=.5;}return s;}
   vec3 bumpN(vec3 p,vec3 N,float h,float k){vec3 dx=dFdx(p),dy=dFdy(p);float hx=dFdx(h),hy=dFdy(h);vec3 r1=cross(dy,N),r2=cross(N,dx);float d=dot(dx,r1);return normalize(abs(d)*N-k*sign(d)*(hx*r1+hy*r2));}
   float caus(vec2 uv,float t){vec2 p=mod(uv*6.283,6.283)-250.,i=p;float c=1.,n=.005;for(int k=0;k<4;k++){float q=t*(1.-3.5/float(k+1));i=p+vec2(cos(q-i.x)+sin(q+i.y),sin(q-i.y)+cos(q+i.x));c+=1./length(vec2(p.x/(sin(i.x+q)/n),p.y/(cos(i.y+q)/n)));}c/=4.;c=1.17-pow(c,1.4);return pow(abs(c),8.);}
   `;
-  let pid = 0;
+  const keys = new Map(); // materials with the same code share one compiled program
   // Splice extra GLSL into a standard material. fx: 'caus' adds water light, 'glow' adds firefly light.
   function patch(mat, o = {}, fx = '') {
-    const key = 'p' + pid++;
+    const src = JSON.stringify([fx, o, String(o.post || '')], (k, v) => k === 'uniforms' ? Object.keys(v) : v); if (!keys.has(src)) keys.set(src, 'p' + keys.size); const key = keys.get(src);
     mat.customProgramCacheKey = () => key;
     mat.onBeforeCompile = s => {
       Object.assign(s.uniforms, U, o.uniforms || {});
@@ -125,13 +125,13 @@ const Kit = (() => {
   }
   function rockMat(a, b, stain, fx, lichen = 0.5) {
     return patch(new T.MeshStandardMaterial({ roughness: 0.8, vertexColors: true }), {
-      uniforms: { cA: { value: new T.Color(a) }, cB: { value: new T.Color(b) }, cS: { value: new T.Color(stain) } },
-      fp: 'uniform vec3 cA,cB,cS;float rkH;',
+      uniforms: { cA: { value: new T.Color(a) }, cB: { value: new T.Color(b) }, cS: { value: new T.Color(stain) }, uLi: { value: lichen } },
+      fp: 'uniform vec3 cA,cB,cS;uniform float uLi;float rkH;',
       col: `float cv=vColor.r;vec3 q=vWp*vec3(9.,3.6,9.);float f1=fb(q),f2=fb(vWp*31.),f3=fb(vWp*3.1+3.);
         diffuseColor.rgb=mix(cA,cB,smoothstep(.28,.72,f1*.65+f2*.35))*mix(.22,1.12,cv);
         diffuseColor.rgb=mix(diffuseColor.rgb,cS*(.5+f2),smoothstep(.52,.7,f3)*.75);
         float vein=smoothstep(.035,0.,abs(fb(vWp*vec3(5.,2.4,5.)+9.)-.5));diffuseColor.rgb+=vein*.13*vec3(.9,.95,1.);
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.07,.12,.025),${lichen.toFixed(2)}*smoothstep(.25,.8,vWn.y)*smoothstep(.4,.62,f2));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.07,.12,.025),uLi*smoothstep(.25,.8,vWn.y)*smoothstep(.4,.62,f2));
         rkH=f1*.05+f2*.02+fb(vWp*90.)*.006;`,
       nor: 'normal=bumpN(-vViewPosition,normal,rkH,1.);', rough: 'roughnessFactor=mix(.92,.36,uWet*smoothstep(.45,.75,fb(vWp*6.+20.)));'
     }, fx);
@@ -193,12 +193,14 @@ const Kit = (() => {
 
   // ---------- plants
   function leafMat(fx, o = {}) { // colour lives in the vertices; veins are drawn from uv-free noise so nothing repeats
-    return patch(new T.MeshPhysicalMaterial({ roughness: o.rough ?? 0.42, vertexColors: true, side: T.DoubleSide, clearcoat: o.coat ?? 0.25, clearcoatRoughness: 0.35 }), {
-      vp: 'attribute float aT;varying float vT;', fp: 'varying float vT;',
-      vs: `vT=aT;vec3 wq=(modelMatrix*vec4(position,1.)).xyz;transformed.xz+=uWind*aT*${(o.sway ?? 0.008).toFixed(4)}*vec2(sin(uT*1.4+wq.x*3.+wq.y*2.),cos(uT*1.1+wq.z*3.+wq.y));`,
+    const base = { roughness: o.rough ?? 0.42, vertexColors: true, side: T.DoubleSide }, coat = o.coat ?? 0.25;
+    return patch(coat ? new T.MeshPhysicalMaterial({ ...base, clearcoat: coat, clearcoatRoughness: 0.35 }) : new T.MeshStandardMaterial(base), {
+      uniforms: { uSw: { value: o.sway ?? 0.008 }, uSs: { value: o.sss ?? 0.45 } },
+      vp: 'attribute float aT;varying float vT;uniform float uSw;', fp: 'varying float vT;uniform float uSs;',
+      vs: `vT=aT;vec3 wq=(modelMatrix*vec4(position,1.)).xyz;transformed.xz+=uWind*aT*uSw*vec2(sin(uT*1.4+wq.x*3.+wq.y*2.),cos(uT*1.1+wq.z*3.+wq.y));`,
       col: 'diffuseColor.rgb*=.78+.44*fb(vWp*40.);',
       nor: 'normal=bumpN(-vViewPosition,normal,fb(vWp*120.)*.0022,1.);',
-      emi: `vec3 sd=normalize((viewMatrix*vec4(uSun,0.)).xyz);totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.1,1.15,.6)*max(0.,dot(-normal,sd))*${(o.sss ?? 0.45).toFixed(2)};`
+      emi: `vec3 sd=normalize((viewMatrix*vec4(uSun,0.)).xyz);totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.1,1.15,.6)*max(0.,dot(-normal,sd))*uSs;`
     }, fx);
   }
   // Clubmoss-like sprig: stem, side branches, hundreds of scale leaves.
@@ -258,7 +260,7 @@ const Kit = (() => {
 
   // ---------- pebbles
   function pebbles(pts, r, size, palette, fx, sink = 0.3) {
-    const g = cubeSphere(5), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1 + 0.3 * noise(p.getX(i) * 1.4 + 5, p.getY(i) * 1.4, p.getZ(i) * 1.4); p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * 0.72, p.getZ(i) * k * 0.86); } g.computeVertexNormals();
+    const g = cubeSphere(4), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1 + 0.3 * noise(p.getX(i) * 1.4 + 5, p.getY(i) * 1.4, p.getZ(i) * 1.4); p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * 0.72, p.getZ(i) * k * 0.86); } g.computeVertexNormals();
     const mat = patch(new T.MeshStandardMaterial({ roughness: 0.6 }), { col: 'diffuseColor.rgb*=.72+.5*fb(vWp*70.);', rough: 'roughnessFactor=mix(.75,.35,uWet);', nor: 'normal=bumpN(-vViewPosition,normal,fb(vWp*150.)*.002,1.);' }, fx);
     const m = new T.InstancedMesh(g, mat, pts.length), M = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), s = new T.Vector3();
     pts.forEach(([o, n], i) => { const z = size * (0.55 + r() * r() * 1.5); M.compose(o.clone().addScaledVector(n, z * (0.5 - sink) + (i % 3) * size * 0.25), q.setFromEuler(e.set(r() * 6, r() * 6, r() * 6)), s.set(z, z, z)); m.setMatrixAt(i, M); m.setColorAt(i, new T.Color(palette[Math.floor(Math.pow(r(), 1.5) * palette.length)]).multiplyScalar(0.8 + r() * 0.35)); });
@@ -285,7 +287,12 @@ const Kit = (() => {
     return { env, cube: rt.texture, pano: tex };
   }
   // Soft out-of-focus painting for backgrounds.
+  // Blur a finished painting once. Setting a blur before each stroke looks the same but stalls the whole browser.
+  function soften(x, px) {
+    const c = x.canvas, t = document.createElement('canvas'); t.width = c.width; t.height = c.height; t.getContext('2d').drawImage(c, 0, 0);
+    x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.filter = `blur(${px}px)`; x.drawImage(t, 0, 0); x.restore();
+  }
   function blobs(x, w, h, r, n, cols, y0, y1, s0, s1, a = 0.5) { for (let i = 0; i < n; i++) { const s = lerp(s0, s1, r()), px = r() * w, py = lerp(y0, y1, r()) * h, g = x.createRadialGradient(px, py, 0, px, py, s), c = cols[Math.floor(r() * cols.length)]; g.addColorStop(0, c); g.addColorStop(0.65, c); g.addColorStop(1, 'transparent'); x.globalAlpha = a * (0.5 + r() * 0.5); x.fillStyle = g; for (const o of [-w, 0, w]) { x.setTransform(1, 0, 0, 1, o, 0); x.fillRect(px - s, py - s, s * 2, s * 2); } x.setTransform(1, 0, 0, 1, 0, 0); } x.globalAlpha = 1; }
 
-  return { T, rng, noise, fbm, ridge, smooth, clamp, lerp, U, NF, GLSL, patch, Mesher, col, cubeSphere, rockGeo, rockMat, scatter, tuftGeo, mossMat, moss, leafMat, sprig, stemPlant, rosette, fern, plantMesh, pebbles, ground, soilMat, environment, blobs };
+  return { T, rng, noise, fbm, ridge, smooth, clamp, lerp, U, NF, GLSL, patch, Mesher, col, cubeSphere, rockGeo, rockMat, scatter, tuftGeo, mossMat, moss, leafMat, sprig, stemPlant, rosette, fern, plantMesh, pebbles, ground, soilMat, environment, blobs, soften };
 })();

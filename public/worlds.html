@@ -38,16 +38,16 @@ footer>*{pointer-events:auto}
 <canvas id="stage" tabindex="0" role="img" aria-label="A living 3D world. Drag to look around."></canvas>
 <div class="shade"></div>
 <nav aria-label="Worlds"><a href="#jar">Moss jar</a><a href="#reef">Aquarium</a><a href="#night">Night forest</a></nav>
-<footer><div><p id="line"></p><p id="sub"></p></div>
+<footer id="foot" inert><div><p id="line"></p><p id="sub"></p></div>
   <div id="acts"><span id="tools" style="display:contents"></span><button id="follow">Follow one</button><button id="fast" aria-pressed="false">Fast forward</button><button id="pause">Pause</button></div></footer>
-<div id="wait" role="status">Growing the moss</div>
-<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
-<script src="kit.js"></script>
-<script src="evo.js"></script>
-<script src="pipeline.js"></script>
-<script src="jar.js"></script>
-<script src="reef.js"></script>
-<script src="night.js"></script>
-<script src="main.js"></script>
+<div id="wait" role="status"><span id="say">Growing the moss</span></div>
+<script defer src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script defer src="kit.js"></script>
+<script defer src="evo.js"></script>
+<script defer src="pipeline.js"></script>
+<script defer src="jar.js"></script>
+<script defer src="reef.js"></script>
+<script defer src="night.js"></script>
+<script defer src="main.js"></script>
 </body>
 </html>

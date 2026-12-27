@@ -5,17 +5,17 @@ function buildJar(renderer) {
   const wood = (x, w, h, base, dark) => { x.fillStyle = base; x.fillRect(0, 0, w, h); const q = K.rng(5); for (let i = 0; i < 900; i++) { x.globalAlpha = 0.05 + q() * 0.09; x.strokeStyle = q() < 0.7 ? dark : '#fff1d6'; x.lineWidth = 0.6 + q() * 3; const y = q() * h, a = q() * 14; x.beginPath(); for (let u = 0; u <= w; u += 32) x.lineTo(u, y + a * Math.sin(u / w * 6.283 * (1 + Math.floor(q() * 0)) + i) + fbm(u / w * 3, i, 0) * 8); x.stroke(); } x.globalAlpha = 1; };
   const room = K.environment(renderer, (x, w, h) => {
     const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#6d5a44'); g.addColorStop(0.35, '#3a3428'); g.addColorStop(0.52, '#2a2a20'); g.addColorStop(0.53, '#b98a52'); g.addColorStop(1, '#8a6236'); x.fillStyle = g; x.fillRect(0, 0, w, h);
-    x.filter = 'blur(14px)'; const q = K.rng(3);
+    const q = K.rng(3);
     for (const [a, b, c] of [[0.02, 0.07, '#c49a63'], [0.2, 0.09, '#a87c48'], [0.42, 0.05, '#d1a974'], [0.55, 0.12, '#8c6a42'], [0.78, 0.06, '#c69a62'], [0.9, 0.05, '#7d6041']]) { x.fillStyle = c; x.fillRect(a * w, h * 0.2, b * w, h * 0.31); }
     x.fillStyle = '#c9a06a'; x.fillRect(0, h * 0.485, w, h * 0.022);
     K.blobs(x, w, h, q, 260, ['#24451a', '#3d6b22', '#17300f', '#5c8f2f', '#10200c', '#7fae45'], 0.24, 0.49, 18, 74, 0.75);
     K.blobs(x, w, h, q, 60, ['#30343a', '#1d2126', '#4e4a44'], 0.3, 0.5, 24, 90, 0.7);
-    x.filter = 'blur(5px)'; K.blobs(x, w, h, q, 46, ['#f4f8e8', '#dff0c8', '#ffe9c2', '#cfe6f2'], 0.1, 0.46, 4, 15, 0.7); x.filter = 'none';
+    K.soften(x, 14); K.blobs(x, w, h, q, 46, ['#f4f8e8', '#dff0c8', '#ffe9c2', '#cfe6f2'], 0.1, 0.46, 4, 15, 0.7); K.soften(x, 5);
   }, [[-7, 13, 7, 9, 2.2, 17, 16.5, 15], [6, 14, 3, 9, 1.6, 12, 12, 11.5], [-15, 5, 5, 3.2, 8, 5.5, 6, 6.6], [14, 5, 9, 1.6, 8, 5, 5, 5], [2, 13, -9, 8, 1.4, 9, 8.6, 7.8]], 0.9);
   scene.environment = room.env; const ENV = 0.42;
   // the shop behind: shelves, other jars, ferns, all out of focus
-  const bc = document.createElement('canvas'); bc.width = 4096; bc.height = 768; {
-    const x = bc.getContext('2d'), q = K.rng(19), pick = a => a[Math.floor(q() * a.length)], base = 700; x.filter = 'blur(7px)';
+  const bc = document.createElement('canvas'); bc.width = 2048; bc.height = 384; {
+    const x = bc.getContext('2d'), q = K.rng(19), pick = a => a[Math.floor(q() * a.length)], base = 700; x.scale(0.5, 0.5);
     const g = x.createLinearGradient(0, 0, 0, 768); g.addColorStop(0, '#6a675a'); g.addColorStop(0.45, '#4a4d3a'); g.addColorStop(1, '#5a4a35'); x.fillStyle = g; x.fillRect(0, 0, 4096, 768);
     const frond = (px, py, l, a, c) => { x.strokeStyle = c; x.lineCap = 'round'; for (let t = 0.1; t < 1; t += 0.05) { const X = px + Math.cos(a) * l * t, Y = py + Math.sin(a) * l * t + l * 0.35 * t * t, w = l * 0.28 * Math.sin(t * 3); x.lineWidth = 5; for (const s of [-1, 1]) { x.beginPath(); x.moveTo(X, Y); x.lineTo(X + Math.cos(a + s * 1.2) * w, Y + Math.sin(a + s * 1.2) * w); x.stroke(); } } };
     const jar = (px, w, h, by) => { const c = pick(['#26401a', '#365a20', '#1d3215']); x.fillStyle = 'rgba(196,216,204,.16)'; x.beginPath(); x.roundRect(px, by - h, w, h, w * 0.16); x.fill(); x.fillStyle = '#17120c'; x.fillRect(px + 6, by - h * 0.3, w - 12, h * 0.27); x.fillStyle = '#8d8268'; x.fillRect(px + 6, by - h * 0.13, w - 12, h * 0.1); for (let i = 0; i < 60; i++) { x.fillStyle = pick([c, '#4c6330', '#647d40', '#26341c']); x.beginPath(); x.arc(px + 14 + q() * (w - 28), by - h * (0.3 + q() * 0.36), 6 + q() * 13, 0, 6.3); x.fill(); } x.fillStyle = 'rgba(240,250,245,.75)'; x.fillRect(px + w * 0.1, by - h * 0.9, 5, h * 0.7); x.fillStyle = 'rgba(220,235,228,.35)'; x.fillRect(px + w * 0.82, by - h * 0.85, 9, h * 0.6); x.fillStyle = 'rgba(225,235,230,.6)'; x.beginPath(); x.roundRect(px + w * 0.12, by - h * 1.06, w * 0.76, h * 0.09, 6); x.fill(); };
@@ -26,6 +26,7 @@ function buildJar(renderer) {
       for (let i = 0; i < 9; i++) { x.fillStyle = pick(['#fff6de', '#e8f4ff', '#ffe5b4']); x.globalAlpha = 0.75; x.beginPath(); x.arc(s + q() * 512, 60 + q() * 420, 2 + q() * 6, 0, 6.3); x.fill(); x.globalAlpha = 1; }
     }
   }
+  K.soften(bc.getContext('2d'), 3.5);
   const bt = new T.CanvasTexture(bc); bt.colorSpace = T.SRGBColorSpace; bt.wrapS = T.RepeatWrapping;
   const back = new T.Mesh(new T.CylinderGeometry(6.4, 6.4, 7.5, 64, 1, true), new T.MeshBasicMaterial({ map: bt, side: T.BackSide })); back.material.color.setScalar(0.72); back.position.y = 3.55; back.rotation.y = 0.35; scene.add(back);
   const wc = document.createElement('canvas'); wc.width = wc.height = 1024; wood(wc.getContext('2d'), 1024, 1024, '#b48c62', '#6e4a2a');
@@ -88,7 +89,7 @@ function buildJar(renderer) {
   const stray = K.scatter(gg, I, 260, r, p => keep(p) && p.z > 0.1 ? smooth(0.2, 0.02, Math.abs(p.x - xc(p.z)) - pw(p.z)) * 0.5 : 0); scene.add(K.pebbles(stray, r, 0.011, ['#d9d2c2', '#cbbfa8', '#8f8a80'], '', 0));
 
   // ---------- plants, placed after the photo
-  const lm = K.leafMat('', { sss: 0.2, coat: 0.08, rough: 0.5 }), m1 = new K.Mesher(), at = (x, z, dy = -0.01) => V3(x, h(x, z) + dy, z), lime = K.col(0.245, 0.62, 0.21), fresh = K.col(0.275, 0.56, 0.165), dk = K.col(0.29, 0.5, 0.17);
+  const lm = K.leafMat('', { sss: 0.2, coat: 0, rough: 0.5 }), m1 = new K.Mesher(), at = (x, z, dy = -0.01) => V3(x, h(x, z) + dy, z), lime = K.col(0.245, 0.62, 0.21), fresh = K.col(0.275, 0.56, 0.165), dk = K.col(0.29, 0.5, 0.17);
   for (const [x, z, s, c] of [[-0.67, 0.34, 0.36, lime], [-0.5, 0.52, 0.31, fresh], [-0.36, 0.44, 0.34, fresh], [-0.73, 0.14, 0.34, fresh], [0.42, 0.12, 0.42, lime], [0.54, 0.32, 0.3, lime], [0.12, -0.12, 0.34, fresh], [0.02, -0.3, 0.42, dk], [0.27, -0.3, 0.3, lime], [-0.12, 0.02, 0.24, lime], [0.7, 0.2, 0.24, fresh], [0.3, 0.42, 0.17, lime], [-0.28, 0.62, 0.15, lime], [0.66, 0.4, 0.17, fresh], [-0.05, -0.55, 0.34, dk], [-0.3, -0.5, 0.26, lime]]) K.sprig(m1, at(x, z), s * 1.22, r, c.clone().offsetHSL((r() - 0.5) * 0.02, 0, (r() - 0.5) * 0.05), 0.25);
   const vein = K.col(0.25, 0.4, 0.5);
   for (const [x, z, s, n] of [[-0.42, 0.66, 0.16, 6], [0.13, 0.46, 0.11, 5], [0.52, 0.5, 0.095, 5], [-0.11, 0.24, 0.13, 6], [0.4, 0.68, 0.075, 5], [-0.62, 0.62, 0.07, 4]]) K.rosette(m1, at(x, z, 0.045), s, r, K.col(0.29 + r() * 0.03, 0.55, 0.13), vein, n);
@@ -122,7 +123,7 @@ function buildJar(renderer) {
     genes: { size: [0.55, 2.1, 1, 0.12, 0.09], speed: [0.4, 2.4, 1, 0.12, 0.1], sight: [0.5, 2.2, 1, 0.1, 0.09], warm: [0, 1, 0.12, 0.1, 0.11], light: [0, 1, 0.3, 0.1, 0.1], spot: [0, 1, 0.12, 0.1, 0.12] },
     fix(c, dt, norm) { let [x, , z] = c.p; if (!walk(x, z)) { x = c.ok ? c.ok[0] : 0; z = c.ok ? c.ok[1] : 0.5; const a = Math.random() * 6.28; c.d = [Math.cos(a), 0, Math.sin(a)]; } else c.ok = [x, z]; c.p = [x, h(x, z), z]; c.d = norm([c.d[0], 0, c.d[2]]); } });
   const pod = isopodMesh(K, 48), look = new Creatures(K, pod, 48); scene.add(pod);
-  const crumb = new T.InstancedMesh((() => { const m = new K.Mesher(); m.leaf(V3(-0.5, 0, 0), V3(1, 0.1, 0).normalize(), V3(0, 1, 0), 1, 0.3, K.col(0.07, 0.55, 0.2), 0.3, 4, 8, 0.5); return m.geo(); })(), K.leafMat('', { sway: 0, sss: 0.4 }), 70); crumb.castShadow = true; crumb.frustumCulled = false; scene.add(crumb);
+  const crumb = new T.InstancedMesh((() => { const m = new K.Mesher(); m.leaf(V3(-0.5, 0, 0), V3(1, 0.1, 0).normalize(), V3(0, 1, 0), 1, 0.3, K.col(0.07, 0.55, 0.2), 0.3, 4, 8, 0.5); return m.geo(); })(), K.leafMat('', { sway: 0, sss: 0.4, coat: 0 }), 70); crumb.castShadow = true; crumb.frustumCulled = false; scene.add(crumb);
   const slateC = new T.Color('#1d2026'), orange = new T.Color('#c4480c'), cream = new T.Color('#d8c7a0'), brown = new T.Color('#5c3419');
   const M = new T.Matrix4(), X = V3(0, 0, 0), Y = V3(0, 0, 0), Z = V3(0, 0, 0), P = V3(0, 0, 0), hid = new T.Matrix4().makeScale(0, 0, 0);
   function sync() {
@@ -138,9 +139,9 @@ function buildJar(renderer) {
   }
   scene.traverse(q => { if (q.material && 'envMapIntensity' in q.material) q.material.envMapIntensity = ENV; });
   sync();
-  let mist = 0.12;
+  let mist = 0.08;
   return {
-    id: 'jar', shadowEvery: 4000, scene, glass, glassMats, colony, sync, sun, mosses,
+    id: 'jar', shadowEvery: 4000, calm: () => mist < 0.09, scene, glass, glassMats, colony, sync, sun, mosses,
     view: { clear: true, fov: 27, target: [0, 1.4, 0], dist: 7.7, az: 0, pol: 1.44, azR: 1.15, polR: [0.95, 1.53], near: 3.2, far: 9 }, focusBias: 0.55, macro: 0.48,
     grade: { exposure: 0.86, tint: [1.01, 1, 0.98], bloom: 0.1, thresh: 2.2, aperture: 1.1, blur: 0.012, vignette: 0.32, sat: 1.12 },
     tick(dt, t) { mist = Math.max(0.08, mist - dt * 0.025); for (const m of glassMats) { m.uniforms.mist.value = m === g2.material ? 0 : mist; } K.U.uWet.value = 0.3 + mist * 0.5; K.U.uSun.value.copy(sun.position).normalize(); },
