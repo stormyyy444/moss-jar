@@ -33,7 +33,7 @@ function buildJar(renderer) {
   const table = new T.Mesh(new T.PlaneGeometry(26, 14), new T.MeshStandardMaterial({ map: wt, roughness: 0.42 })); table.rotation.x = -Math.PI / 2; table.position.set(0, 0, 0.5); table.receiveShadow = true; scene.add(table);
 
   // ---------- light: a bright shop strip above and in front, a cooler kick from behind
-  const sun = new T.DirectionalLight('#fff3df', 5.4); sun.position.set(-1.3, 6.6, 2.7); sun.target.position.set(0, 1, 0); sun.castShadow = true; sun.shadow.mapSize.set(3072, 3072);
+  const sun = new T.DirectionalLight('#fff3df', 5.4); sun.position.set(-1.3, 6.6, 2.7); sun.target.position.set(0, 1, 0); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -1.9, right: 1.9, top: 2.1, bottom: -2.1, near: 2, far: 11 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.012; scene.add(sun, sun.target);
   const rim = new T.DirectionalLight('#dcecff', 1.5); rim.position.set(3, 4, -3.5); scene.add(rim);
 
@@ -52,10 +52,10 @@ function buildJar(renderer) {
   const disc = (x, z) => { x *= 1; const a = x * Math.sqrt(1 - z * z / 2), b = z * Math.sqrt(1 - x * x / 2); return [a * R, b * R]; };
   const onPath = (x, z) => smooth(0.05, -0.02, Math.abs(x - xc(z)) - pw(z) + noise(x * 9, 2, z * 9) * 0.05) * smooth(-0.32, -0.05, z);
   const gg = K.ground(h, disc, 230, 1, (x, z) => new T.Color('#1c1a0f').multiplyScalar(0.8 * ao(x, h(x, z), z)));
-  const soil = new T.Mesh(gg, K.soilMat()); soil.receiveShadow = soil.castShadow = true; scene.add(soil);
+  const earth = K.soilMat(), soil = new T.Mesh(gg, earth); soil.receiveShadow = soil.castShadow = true; scene.add(soil);
   // soil pressed against the glass
   { const m = new K.Mesher(), N = 200, M = 26; for (let i = 0; i <= N; i++) { const a = i / N * 6.2832, x = Math.sin(a) * R, z = Math.cos(a) * R, top = h(x, z) + 0.004; for (let j = 0; j <= M; j++) { const t = j / M, y = 0.07 + (top - 0.07) * t, rr = y < 0.2 ? 0.86 + 0.095 * Math.sqrt(1 - ((0.2 - y) / 0.13) ** 2 * 0.98) : R, k = V3(Math.sin(a), 0, Math.cos(a)); const c = new T.Color('#0c0a07').lerp(new T.Color('#7a5a3a'), smooth(0.27, 0.15, y + noise(a * 9, 0, 0) * 0.05)); m.v(V3(Math.sin(a) * rr, y, Math.cos(a) * rr), k, c); } }
-    for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const a = i * (M + 1) + j, b = a + M + 1; m.t(a, b, a + 1); m.t(b, b + 1, a + 1); } const w = new T.Mesh(m.geo(), K.soilMat()); w.receiveShadow = true; scene.add(w); }
+    for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const a = i * (M + 1) + j, b = a + M + 1; m.t(a, b, a + 1); m.t(b, b + 1, a + 1); } const w = new T.Mesh(m.geo(), earth); w.receiveShadow = true; scene.add(w); }
 
   // ---------- stone
   const slate = K.rockMat('#23232a', '#5c5450', '#54331c', '', 0.55), rust = K.rockMat('#5a3a20', '#9a7048', '#2a1c14', '', 0.25), lava = K.rockMat('#4a2119', '#7c3b2a', '#1d0f0c', '', 0.2);
@@ -75,12 +75,12 @@ function buildJar(renderer) {
   const tone = (p, bias = 0) => { const n = fbm(p.x * 2.2 + 3, p.y * 1.8, p.z * 2.2, 3) * 1.6 + bias, c = pal.deep.clone(); if (n < 0) c.lerp(pal.olive, Math.min(1, -n * 1.3)); else c.lerp(pal.mid, Math.min(1, n * 3)).lerp(pal.lime, K.clamp((n - 0.28) * 2.6, 0, 1)); if (noise(p.x * 5 + 20, p.y * 5, p.z * 5) > 0.42) c.lerp(pal.rust, 0.5); return c; };
   const keep = p => p.x * p.x + p.z * p.z < 0.845;
   const cushion = K.tuftGeo(7, 1, { spread: 0.62, w: 0.115 }), star = K.tuftGeo(11, 2, { spread: 0.85, w: 0.062, levels: 3 });
-  const pts = K.scatter(gg, I, 42000, r, p => keep(p) ? 1 - onPath(p.x, p.z) : 0);
+  const pts = K.scatter(gg, I, 28000, r, p => keep(p) ? 1 - onPath(p.x, p.z) : 0);
   const cut = pts.map(q => fbm(q[0].x * 2.6 + 11, q[0].y * 2.2, q[0].z * 2.6 + 5, 3) + (q[0].x > 0.1 ? 0.13 : -0.02));
-  const mossA = K.moss(cushion, mm, pts.filter((_, i) => cut[i] <= 0.06), r, (p, n) => { const c = tone(p, -0.08).multiplyScalar(ao(p.x, p.y, p.z)); return { s: 0.03, c, up: 0.25 }; });
-  const mossB = K.moss(star, mm, pts.filter((_, i) => cut[i] > 0.06), r, (p, n) => { const c = tone(p, 0.22).multiplyScalar(ao(p.x, p.y, p.z)); return { s: 0.05, c, up: 0.5 }; });
+  const mossA = K.moss(cushion, mm, pts.filter((_, i) => cut[i] <= 0.06), r, (p, n) => { const c = tone(p, -0.08).multiplyScalar(ao(p.x, p.y, p.z)); return { s: 0.0355, c, up: 0.25 }; });
+  const mossB = K.moss(star, mm, pts.filter((_, i) => cut[i] > 0.06), r, (p, n) => { const c = tone(p, 0.22).multiplyScalar(ao(p.x, p.y, p.z)); return { s: 0.058, c, up: 0.5 }; });
   scene.add(mossA, mossB); const mosses = [mossA, mossB];
-  for (const m of rocks.slice(0, 5).concat(rocks[7])) { const q = K.scatter(m.geometry, m.matrixWorld, 2600, r, (p, n) => keep(p) && p.y > h(p.x, p.z) - 0.03 ? smooth(0.02, 0.35, fbm(p.x * 5, p.y * 3.4, p.z * 5, 3) + n.y * 0.42 - 0.08) : 0); const x = K.moss(cushion, mm, q, r, p => ({ s: 0.024, c: tone(p, -0.05).multiplyScalar(0.85), up: 0.15 })); scene.add(x); mosses.push(x); }
+  for (const m of rocks.slice(0, 5).concat(rocks[7])) { const q = K.scatter(m.geometry, m.matrixWorld, 1900, r, (p, n) => keep(p) && p.y > h(p.x, p.z) - 0.03 ? smooth(0.02, 0.35, fbm(p.x * 5, p.y * 3.4, p.z * 5, 3) + n.y * 0.42 - 0.08) : 0); const x = K.moss(cushion, mm, q, r, p => ({ s: 0.028, c: tone(p, -0.05).multiplyScalar(0.85), up: 0.15 })); scene.add(x); mosses.push(x); }
 
   // ---------- path
   const pg = K.scatter(gg, I, 5200, r, p => keep(p) || p.z > 0.6 ? onPath(p.x, p.z) : 0).filter(q => q[0].x ** 2 + q[0].z ** 2 < 0.87);
@@ -140,7 +140,7 @@ function buildJar(renderer) {
   sync();
   let mist = 0.12;
   return {
-    id: 'jar', scene, glass, glassMats, colony, sync, sun, mosses,
+    id: 'jar', shadowEvery: 4000, scene, glass, glassMats, colony, sync, sun, mosses,
     view: { clear: true, fov: 27, target: [0, 1.4, 0], dist: 7.7, az: 0, pol: 1.44, azR: 1.15, polR: [0.95, 1.53], near: 3.2, far: 9 }, focusBias: 0.55, macro: 0.48,
     grade: { exposure: 0.86, tint: [1.01, 1, 0.98], bloom: 0.1, thresh: 2.2, aperture: 1.1, blur: 0.012, vignette: 0.32, sat: 1.12 },
     tick(dt, t) { mist = Math.max(0.08, mist - dt * 0.025); for (const m of glassMats) { m.uniforms.mist.value = m === g2.material ? 0 : mist; } K.U.uWet.value = 0.3 + mist * 0.5; K.U.uSun.value.copy(sun.position).normalize(); },

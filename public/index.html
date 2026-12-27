@@ -29,9 +29,11 @@ footer>*{pointer-events:auto}
 #acts{display:flex;flex-wrap:wrap;gap:8px}
 #wait{position:fixed;inset:0;display:grid;place-items:center;background:#0b0d0a;font-size:20px;transition:opacity .7s;pointer-events:none}
 #wait.off{opacity:0}
+#wait::after{content:"";position:absolute;left:50%;top:calc(50% + 34px);width:120px;margin-left:-60px;height:3px;border-radius:2px;background:#8fbf5a;animation:grow 1.4s ease-in-out infinite}#wait.off::after{animation:none}
+@keyframes grow{0%{transform:scaleX(.08);opacity:.4}50%{transform:scaleX(1);opacity:1}100%{transform:scaleX(.08);opacity:.4}}
 [hidden]{display:none!important}
 @media(max-width:640px){footer{padding:0 16px 14px;flex-direction:column;align-items:stretch;gap:10px}#line{font-size:19px}#sub{font-size:15px}button{padding:0 14px}.shade{height:280px}}
-@media(prefers-reduced-motion:reduce){#wait{transition:none}}
+@media(prefers-reduced-motion:reduce){#wait{transition:none}#wait::after{animation:none}}
 </style>
 </head>
 <body>

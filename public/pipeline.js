@@ -3,7 +3,7 @@ function makePipeline(canvas) {
   const T = THREE, r = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   r.toneMapping = T.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.shadowMap.autoUpdate = false; r.autoClear = false; r.info.autoReset = false;
   const opt = { type: T.HalfFloatType, magFilter: T.LinearFilter, minFilter: T.LinearFilter };
-  const A = new T.WebGLRenderTarget(4, 4, { ...opt, samples: 4 }); A.depthTexture = new T.DepthTexture(4, 4, T.UnsignedIntType);
+  const A = new T.WebGLRenderTarget(4, 4, { ...opt, samples: 2 }); A.depthTexture = new T.DepthTexture(4, 4, T.UnsignedIntType);
   const B = new T.WebGLRenderTarget(4, 4, { ...opt, depthBuffer: false }), b1 = new T.WebGLRenderTarget(4, 4, { ...opt, depthBuffer: false }), b2 = b1.clone(), C = B.clone();
   const cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = new T.Mesh(new T.PlaneGeometry(2, 2)), qs = new T.Scene(); quad.frustumCulled = false; qs.add(quad);
   const vs = 'varying vec2 vU;void main(){vU=uv;gl_Position=vec4(position.xy,0.,1.);}';
@@ -46,7 +46,14 @@ function makePipeline(canvas) {
     u.t.value = B.texture; u.ex.value = g.exposure; u.bloom.value = g.bloom; u.uT.value = t; u.vig.value = g.vignette; u.sat.value = g.sat || 1.05; u.tint.value.set(...g.tint); u.lift.value.set(...(g.lift || [0, 0, 0]));
     run(last, null);
   }
-  return { r, size, render, get px() { return [W, H]; } };
+  // Build every shader in the background, so opening the page never freezes the browser.
+  function prepare(world, camera) {
+    const jobs = [], go = (m, target) => { quad.material = m; r.setRenderTarget(target); jobs.push(r.compileAsync(qs, cam)); };
+    r.setRenderTarget(A); jobs.push(r.compileAsync(world.scene, camera)); if (world.glass) { r.setRenderTarget(B); jobs.push(r.compileAsync(world.glass, camera)); }
+    go(lens, C); go(copy, B); go(bright, b1); go(blur, b2); go(last, null); r.setRenderTarget(null);
+    return Promise.race([Promise.all(jobs), new Promise(ok => setTimeout(ok, 20000))]);
+  }
+  return { r, size, render, prepare, get px() { return [W, H]; } };
 }
 
 // Glass drawn over the finished scene: bends what is behind it at the edges, reflects the room, holds droplets.
